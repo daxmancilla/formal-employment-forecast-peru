@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below."
+type: software
+title: "Forecasting formal private employment in Peru: time series models and machine learning"
+abstract: >-
+  R code and report for a monthly forecast of formal private-sector jobs in Peru
+  (BCRP series PN31881GM, SUNAT electronic payroll). ARIMA, ETS, Random Forest,
+  XGBoost and their average are compared against a seasonal naive benchmark with
+  rolling-origin evaluation over 33 origins (December 2023 to August 2026),
+  Diebold-Mariano tests and prediction interval coverage.
+authors:
+  - family-names: "Mancilla Paucar"
+    given-names: "Dax Kevin"
+    orcid: "https://orcid.org/0009-0005-2070-996X"
+repository-code: "https://github.com/daxmancilla/formal-employment-forecast-peru"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-13"
+keywords:
+  - forecasting
+  - time series
+  - ARIMA
+  - machine learning
+  - rolling-origin evaluation
+  - formal employment
+  - Peru
+  - R

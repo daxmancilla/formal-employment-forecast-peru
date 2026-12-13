@@ -1,0 +1,24 @@
+# Generated data: rebuilt by the scripts
+datos_procesados/
+
+# ENAHO microdata: download from INEI, never commit
+datos_enaho/
+*.dta
+
+# LaTeX build files
+informe/build/
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+
+# R session files
+.Rhistory
+.RData
+.Rproj.user/
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini

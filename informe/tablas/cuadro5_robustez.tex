@@ -1,0 +1,29 @@
+\begin{tabular}{lrrrrr}
+\toprule
+Modelo & $h=1$ & $h=3$ & $h=6$ & $h=12$ & Promedio 1-12 \\
+\midrule
+\multicolumn{6}{l}{\textit{A. Especificación principal}} \\
+\quad Ingenuo estacional & 229,3 & 236,6 & 247,1 & 260,8 & 248,2 \\
+\quad ARIMA & 57,5 & \textbf{74,0} & \textbf{96,6} & \textbf{154,1} & \textbf{106,1} \\
+\quad ETS & \textbf{56,1} & 76,1 & 97,7 & 175,8 & 115,8 \\
+\quad Random Forest & 67,5 & 84,2 & 116,9 & 179,8 & 121,8 \\
+\quad XGBoost & 74,6 & 88,3 & 118,8 & 160,4 & 122,7 \\
+\quad Combinación & 60,8 & 77,0 & 101,7 & 164,3 & 112,2 \\
+\addlinespace
+\multicolumn{6}{l}{\textit{B. Estimación desde enero de 2018}} \\
+\quad Ingenuo estacional & 229,3 & 236,6 & 247,1 & 260,8 & 248,2 \\
+\quad ARIMA & \textbf{57,6} & \textbf{70,9} & \textbf{82,4} & \textbf{130,2} & \textbf{93,5} \\
+\quad ETS & 62,4 & 84,5 & 106,4 & 187,6 & 124,1 \\
+\quad Random Forest & 69,2 & 90,4 & 123,1 & 180,1 & 126,4 \\
+\quad XGBoost & 79,6 & 97,5 & 119,1 & 170,3 & 128,3 \\
+\quad Combinación & 64,2 & 83,3 & 104,3 & 163,1 & 114,6 \\
+\addlinespace
+\multicolumn{6}{l}{\textit{C. Sin interpolar la pandemia}} \\
+\quad Ingenuo estacional & 229,3 & 236,6 & 247,1 & 260,8 & 248,2 \\
+\quad ARIMA & \textbf{68,9} & \textbf{98,8} & \textbf{124,4} & 184,3 & \textbf{134,9} \\
+\quad ETS & 74,4 & 107,8 & 132,3 & 221,3 & 152,7 \\
+\quad Random Forest & 77,1 & 106,0 & 146,6 & 223,0 & 151,7 \\
+\quad XGBoost & 82,2 & 114,8 & 132,4 & \textbf{165,3} & 139,7 \\
+\quad Combinación & 71,2 & 102,4 & 126,8 & 194,1 & 138,5 \\
+\bottomrule
+\end{tabular}

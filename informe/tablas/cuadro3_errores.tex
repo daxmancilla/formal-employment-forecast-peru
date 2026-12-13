@@ -1,0 +1,29 @@
+\begin{tabular}{lrrrrr}
+\toprule
+Modelo & $h=1$ & $h=3$ & $h=6$ & $h=12$ & Promedio 1-12 \\
+\midrule
+\multicolumn{6}{l}{\textit{A. Raíz del error cuadrático medio (miles de puestos)}} \\
+\quad Ingenuo estacional & 229,3 & 236,6 & 247,1 & 260,8 & 248,2 \\
+\quad ARIMA & 57,5 & \textbf{74,0} & \textbf{96,6} & \textbf{154,1} & \textbf{106,1} \\
+\quad ETS & \textbf{56,1} & 76,1 & 97,7 & 175,8 & 115,8 \\
+\quad Random Forest & 67,5 & 84,2 & 116,9 & 179,8 & 121,8 \\
+\quad XGBoost & 74,6 & 88,3 & 118,8 & 160,4 & 122,7 \\
+\quad Combinación & 60,8 & 77,0 & 101,7 & 164,3 & 112,2 \\
+\addlinespace
+\multicolumn{6}{l}{\textit{B. Error porcentual absoluto medio (\%)}} \\
+\quad Ingenuo estacional & 4,62 & 4,91 & 5,22 & 5,59 & 5,24 \\
+\quad ARIMA & 0,95 & \textbf{1,28} & 1,82 & \textbf{3,15} & \textbf{2,01} \\
+\quad ETS & \textbf{0,79} & 1,30 & \textbf{1,80} & 3,51 & 2,12 \\
+\quad Random Forest & 1,05 & 1,41 & 2,24 & 3,77 & 2,27 \\
+\quad XGBoost & 1,13 & 1,48 & 2,23 & 3,36 & 2,27 \\
+\quad Combinación & 0,94 & 1,31 & 1,95 & 3,44 & 2,11 \\
+\addlinespace
+\multicolumn{6}{l}{\textit{C. Error absoluto medio escalado (MASE)}} \\
+\quad Ingenuo estacional & 1,91 & 2,03 & 2,17 & 2,34 & 2,18 \\
+\quad ARIMA & 0,39 & \textbf{0,53} & 0,75 & \textbf{1,32} & \textbf{0,83} \\
+\quad ETS & \textbf{0,32} & 0,53 & \textbf{0,74} & 1,46 & 0,88 \\
+\quad Random Forest & 0,43 & 0,59 & 0,93 & 1,58 & 0,95 \\
+\quad XGBoost & 0,46 & 0,62 & 0,92 & 1,41 & 0,95 \\
+\quad Combinación & 0,39 & 0,54 & 0,81 & 1,44 & 0,88 \\
+\bottomrule
+\end{tabular}

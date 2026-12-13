@@ -1,0 +1,451 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage{needspace}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{setspace}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[round]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{azul}{HTML}{1F4E79}
+\titleformat{\section}{\large\bfseries\color{azul}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{azul}}{\thesubsection}{0.6em}{}
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setstretch{1.12}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gray}Pronóstico mensual del empleo formal privado en el Perú}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\graphicspath{{../resultados/figuras/}}
+
+\input{tablas/cifras.tex}
+
+\newcommand{\nota}[1]{\par\vspace{4pt}{\footnotesize\setlength{\parskip}{0pt}\raggedright #1\par}}
+
+\begin{document}
+
+%----------------------------------------------------------------------------
+\begin{titlepage}
+\vspace*{3cm}
+{\color{azul}\rule{\textwidth}{1pt}}\\[0.6cm]
+{\LARGE\bfseries Pronóstico mensual del empleo formal privado en el Perú\par}
+\vspace{0.6cm}
+{\large Comparación de modelos ARIMA, ETS, Random Forest y XGBoost con datos de la Planilla Electrónica y validación en ventanas móviles, 2015-2026\par}
+\vspace{0.4cm}
+{\color{azul}\rule{\textwidth}{1pt}}\\[2.5cm]
+{\large Dax Mancilla\par}
+\vspace{0.3cm}
+{\normalsize Economista\par}
+\vfill
+{\normalsize Madrid, diciembre de 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%----------------------------------------------------------------------------
+\section*{Resumen ejecutivo}
+\addcontentsline{toc}{section}{Resumen ejecutivo}
+
+Este documento compara métodos para pronosticar cada mes el número de puestos de trabajo formales del sector privado del Perú, medido con la Planilla Electrónica. Se evalúan dos modelos de series de tiempo, ARIMA y suavizamiento exponencial (ETS), dos métodos de aprendizaje automático, Random Forest y XGBoost, y el promedio simple de los cuatro. La evaluación es fuera de muestra y con ventanas móviles: en cada uno de los \nOrigenes{} meses entre diciembre de 2023 y agosto de 2026 los modelos se reestimaron con los datos disponibles hasta ese mes y pronosticaron los 12 meses siguientes.
+
+Principales resultados:
+
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+\item \textbf{ARIMA tuvo el menor error promedio.} Entre 1 y 12 meses, la raíz de su error cuadrático medio fue de \rmsePromArima{} mil puestos, \mapePromArima~\% del valor observado. Le siguieron la combinación (\rmsePromComb{} mil) y ETS (\rmsePromEts{} mil).
+\item \textbf{A un mes, ETS y ARIMA fueron los más precisos}, con errores de \rmseUnoEts{} y \rmseUnoArima{} mil puestos (\mapeUnoEts~\% y \mapeUnoArima~\% del valor observado).
+\item \textbf{Random Forest y XGBoost no superaron a los modelos de series de tiempo.} Su error promedio fue \difRfArima~\% y \difXgbArima~\% mayor que el de ARIMA. Con 33 meses de prueba, la mayoría de las diferencias entre modelos no es estadísticamente significativa. Todos superan con amplitud al pronóstico ingenuo estacional.
+\item \textbf{Todos los modelos subestimaron el empleo en 2024-2026.} Tras la desaceleración de 2023 proyectaron un crecimiento menor que el que ocurrió: en promedio, sus pronósticos quedaron \sesgoPct~\% por debajo del valor observado. Por la misma razón, los intervalos al 80~\% de ARIMA y ETS contuvieron el valor observado con menos frecuencia que la indicada.
+\item \textbf{Interpolar el periodo de la pandemia redujo el error de todos los modelos.} Sin esa corrección, el error promedio de ARIMA sube de \rmsePromArima{} a 134,9 mil puestos.
+\end{itemize}
+
+Con todos los datos disponibles, la combinación de modelos pronostica \pronDic{} mil puestos formales privados en diciembre de 2026, \pronDicVar~\% más que un año antes, y \pronSet{} mil en setiembre de 2027 (\pronSetVar~\% interanual), con un intervalo al 80~\% entre \pronSetLo{} y \pronSetHi{} mil. El promedio de 2026 sería de \promDosMilVeintiseis{} mil puestos, \varDosMilVeintiseis~\% más que en 2025.
+
+Se recomienda usar ARIMA o la combinación como pronóstico central, reestimar los modelos cada mes, acompañar el pronóstico de intervalos calculados con los errores fuera de muestra y probar indicadores adelantados de actividad para anticipar cambios de tendencia.
+
+%----------------------------------------------------------------------------
+\section{Introducción}
+
+El número de puestos de trabajo formales del sector privado es uno de los indicadores mensuales más usados para seguir el mercado laboral peruano. Proviene de la Planilla Electrónica, el registro en el que las empresas declaran cada mes a sus trabajadores, y se publica con uno a dos meses de rezago. Un pronóstico de corto plazo permite anticipar la evolución del empleo formal y detectar a tiempo cambios de tendencia, como la desaceleración de 2023.
+
+Este documento compara cuatro métodos para pronosticar la serie mensual de puestos formales privados entre 1 y 12 meses hacia adelante. Dos son modelos estadísticos de series de tiempo, ARIMA y suavizamiento exponencial (ETS), y dos son métodos de aprendizaje automático basados en árboles, Random Forest y XGBoost. Se añade el promedio simple de los cuatro, porque la literatura encuentra con frecuencia que combinar pronósticos reduce el error \citep{bates1969, makridakis2020}. Como referencia mínima se usa el pronóstico ingenuo estacional, que repite el valor del mismo mes del año anterior.
+
+La comparación se hace fuera de muestra, con ventanas móviles: en cada mes entre diciembre de 2023 y agosto de 2026 se estiman los modelos solo con los datos disponibles hasta ese mes y se pronostican los 12 meses siguientes. Los pronósticos se comparan con los valores observados hasta \ultMes. Al final se presenta un pronóstico de octubre de 2026 a setiembre de 2027.
+
+El documento se organiza de la siguiente manera. La sección 2 describe los datos. La sección 3 presenta los modelos, la construcción de variables y el esquema de validación. La sección 4 muestra los resultados de la validación y las pruebas de robustez, la sección 5 el pronóstico, la sección 6 las limitaciones y la sección 7 las conclusiones.
+
+%----------------------------------------------------------------------------
+\section{Datos}
+
+\subsection{Fuente}
+
+Se usa la serie mensual de puestos de trabajo en el sector formal privado que publica el Banco Central de Reserva del Perú (BCRP), código PN31881GM, expresada en miles. El BCRP la elabora con la Planilla Electrónica de la Superintendencia Nacional de Aduanas y de Administración Tributaria (SUNAT), registro administrativo en el que las empresas formales declaran mensualmente a sus trabajadores y las remuneraciones pagadas. La serie cubre de enero de 2015 a \ultMes{} (\nMeses{} meses).
+
+La unidad de medida es el puesto de trabajo, no la persona: un trabajador con dos empleadores formales aparece dos veces. La serie solo incluye empleo formal privado registrado, de modo que no recoge el empleo informal, que es la mayor parte del empleo en el país. Los últimos meses pueden revisarse cuando las empresas presentan declaraciones rectificatorias.
+
+\subsection{Evolución entre 2015 y 2026}
+
+Los puestos formales privados pasaron de un promedio de \promDosMilQuince{} mil en 2015 a \promDosMilVeinticinco{} mil en 2025 (cuadro \ref{tab:anual} y figura \ref{fig:serie}). En \ultMes{} sumaron \ultValor{} mil, \ultVar~\% más que un año antes.
+
+La serie tiene tres episodios que condicionan cualquier ejercicio de pronóstico:
+
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+\item \textbf{La pandemia.} En abril de 2020 la serie cayó bruscamente. En mayo de 2020 estaba \caidaCovid~\% por debajo del mismo mes de 2019, y recuperó su nivel previo recién a fines del tercer trimestre de 2021.
+\item \textbf{El rebote de 2021-2022.} Las tasas interanuales de 2021 y 2022 son altas porque se comparan con meses de empleo deprimido.
+\item \textbf{La desaceleración de 2023-2024.} El promedio anual creció \varDosMilVeintitres~\% en 2023 y \varDosMilVeinticuatro~\% en 2024. A inicios de 2024 la variación interanual llegó a ser negativa. En 2025 el crecimiento volvió a acelerarse, a \varDosMilVeinticinco~\%.
+\end{itemize}
+
+\begin{figure}[H]
+\caption{Puestos de trabajo formales en el sector privado, 2015-2026 (miles)}
+\label{fig:serie}
+\centering
+\includegraphics[width=\textwidth]{F1_serie_puestos.png}
+\nota{Fuente: BCRP, serie PN31881GM, elaborada con la Planilla Electrónica de SUNAT. El área sombreada marca abril de 2020 a agosto de 2021; la línea discontinua es la serie con ese periodo interpolado (sección 3.3).}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Puestos de trabajo formales en el sector privado, promedios anuales}
+\label{tab:anual}
+\small
+\input{tablas/cuadro1_anual.tex}
+\nota{Fuente: BCRP, serie PN31881GM. En el último año, la variación compara el promedio de los meses disponibles con el de los mismos meses del año anterior.}
+\end{table}
+
+\begin{figure}[H]
+\caption{Variación interanual de los puestos formales privados (\%)}
+\label{fig:var}
+\centering
+\includegraphics[width=\textwidth]{F2_variacion_anual.png}
+\nota{Fuente: BCRP, serie PN31881GM.}
+\end{figure}
+
+\subsection{Estacionalidad}
+
+La serie tiene una estacionalidad marcada (figura \ref{fig:estac}). Marzo, que coincide con el inicio del año escolar, es el mes con más puestos: \estMarzo~\% por encima de la tendencia. Febrero y junio son los meses más bajos, con \estFebrero~\% y \estJunio~\% por debajo de la tendencia. Un buen modelo de pronóstico debe reproducir este patrón, porque buena parte de la variación de un mes a otro es estacional.
+
+\begin{figure}[H]
+\caption{Factor estacional por mes (\% respecto de la tendencia)}
+\label{fig:estac}
+\centering
+\includegraphics[width=0.9\textwidth]{F3_estacionalidad.png}
+\nota{Fuente: BCRP, serie PN31881GM. Descomposición STL \citep{cleveland1990} del logaritmo de la serie con la pandemia interpolada, con componente estacional fijo.}
+\end{figure}
+
+%----------------------------------------------------------------------------
+\section{Metodología}
+
+\subsection{Modelos}
+
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+\item \textbf{Ingenuo estacional.} El pronóstico para un mes es el valor observado en el mismo mes del año anterior. Sirve como referencia: un modelo útil debe superarlo.
+\item \textbf{ARIMA estacional.} Modelo autorregresivo integrado de medias móviles con componente estacional, estimado sobre el logaritmo de la serie. Los órdenes se eligen automáticamente en cada origen por el criterio de información de Akaike corregido, con búsqueda completa \citep{hyndman2008jss}.
+\item \textbf{Suavizamiento exponencial (ETS).} Modelo de espacio de estados con componentes de error, tendencia y estacionalidad, que pueden ser aditivos o multiplicativos y se eligen automáticamente en cada origen \citep{hyndman2002}. Es el modelo que se añade a los tres del planteamiento inicial.
+\item \textbf{Random Forest.} Promedio de 500 árboles de regresión estimados sobre muestras \textit{bootstrap} de los datos, con un subconjunto aleatorio de variables en cada división \citep{breiman2001, wright2017}.
+\item \textbf{XGBoost.} Árboles de regresión que se añaden de forma secuencial, cada uno ajustado a los errores de los anteriores, con regularización \citep{chen2016}.
+\item \textbf{Combinación.} Promedio simple de los pronósticos de ARIMA, ETS, Random Forest y XGBoost.
+\end{itemize}
+
+ARIMA y ETS se estiman con el paquete \texttt{forecast} de R \citep{hyndman2008jss}; Random Forest con \texttt{ranger} y XGBoost con \texttt{xgboost}.
+
+\subsection{Construcción de variables para Random Forest y XGBoost}
+
+Los métodos basados en árboles no pueden extrapolar: su pronóstico siempre está dentro del rango de valores observados en el entrenamiento. Si se les pide pronosticar directamente el nivel de una serie con tendencia creciente, subestiman de forma sistemática. Por eso el objetivo no es el nivel sino el cambio logarítmico entre el mes de origen $t$ y el mes que se quiere pronosticar, $t+h$:
+\begin{equation}
+y^{(h)}_t = \ln E_{t+h} - \ln E_t,
+\end{equation}
+donde $E_t$ es el número de puestos. El pronóstico del nivel se obtiene como $\hat{E}_{t+h} = E_t \exp(\hat{y}^{(h)}_t)$.
+
+Se usa la estrategia directa: se estima un modelo distinto para cada horizonte $h = 1, \dots, 12$ \citep{bentaieb2012}. Las variables explicativas se construyen con la información disponible en $t$ (cuadro \ref{tab:vars}).
+
+\begin{table}[H]
+\centering
+\caption{Variables de los modelos de aprendizaje automático}
+\label{tab:vars}
+\small
+\begin{tabular}{p{5.2cm}p{9.3cm}}
+\toprule
+Variable & Definición \\
+\midrule
+Cambios mensuales (12 variables) & $\ln E_{t-k} - \ln E_{t-k-1}$ para $k = 0, \dots, 11$. Recogen la dinámica reciente y la estacionalidad del último año. \\
+Variación interanual en $t$ & $\ln E_t - \ln E_{t-12}$. Resume la tendencia de crecimiento en el origen. \\
+Mismo tramo un año antes & $\ln E_{t+h-12} - \ln E_{t-12}$. Cambio observado entre los mismos meses calendario un año antes; resume el efecto estacional del tramo que se pronostica. \\
+Mes del objetivo & Mes calendario de $t+h$ (1 a 12). \\
+\bottomrule
+\end{tabular}
+\nota{$E_t$: puestos formales privados en el mes $t$; $h$: horizonte del pronóstico en meses.}
+\end{table}
+
+Los hiperparámetros se eligieron con una validación previa al periodo de prueba (sección 3.4). En Random Forest se probaron 8 combinaciones del número de variables candidatas en cada división (\texttt{mtry}) y del tamaño mínimo de los nodos; la elegida usa \texttt{mtry} = \rfMtry{} y nodos de al menos \rfNodo{} observaciones. En XGBoost se probaron 36 combinaciones de profundidad máxima de los árboles, tasa de aprendizaje y número de iteraciones; la elegida usa profundidad \xgbProf, tasa de aprendizaje \xgbEta{} y \xgbRondas{} iteraciones, con submuestreo del 80~\% de observaciones y variables en cada árbol. El detalle está en el anexo.
+
+\subsection{Tratamiento de la pandemia}
+
+Los meses de abril de 2020 a agosto de 2021 no reflejan la dinámica habitual de la serie. Si se usan sin cambios, ARIMA y ETS interpretan la caída y el rebote como parte de la dinámica normal, y los métodos de árboles aprenden relaciones que no se repetirán. Por eso esos 17 meses se reemplazan por una interpolación: se descompone el logaritmo de la serie con STL, se interpola linealmente el componente desestacionalizado entre marzo de 2020 y setiembre de 2021 y se vuelve a añadir el componente estacional. La línea discontinua de la figura \ref{fig:serie} muestra el resultado.
+
+La interpolación se repite en cada origen de pronóstico usando solo los datos disponibles hasta ese mes, de modo que ningún modelo usa información posterior al origen. La sección 4.6 muestra los resultados sin esta corrección.
+
+\subsection{Esquema de validación}
+
+Los modelos se evalúan con un esquema de origen móvil y ventana de estimación creciente \citep{tashman2000}. El periodo 2015-2026 se divide en tres tramos:
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+\item \textbf{Estimación.} Desde enero de 2015 hasta cada mes de origen.
+\item \textbf{Ajuste de hiperparámetros.} Con orígenes entre diciembre de 2021 y noviembre de 2023 se pronostican los meses de 2022 y 2023, y se elige la configuración de Random Forest y XGBoost con menor error. Este tramo no se usa para comparar los modelos.
+\item \textbf{Prueba.} Con cada uno de los \nOrigenes{} orígenes entre diciembre de 2023 y agosto de 2026 se reestiman todos los modelos y se pronostican los 12 meses siguientes. Se comparan los pronósticos de enero de 2024 a \ultMes{} con los valores observados. Para el horizonte de 1 mes hay \nOrigenes{} pronósticos; para el de 12 meses, 22.
+\end{enumerate}
+
+\subsection{Métricas y pruebas}
+
+La precisión se mide con tres indicadores para cada horizonte $h$:
+
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+\item \textbf{Raíz del error cuadrático medio (RECM)}, en miles de puestos. Penaliza más los errores grandes.
+\item \textbf{Error porcentual absoluto medio (MAPE)}, en porcentaje del valor observado.
+\item \textbf{Error absoluto medio escalado (MASE)}: el error absoluto medio dividido por el error absoluto medio del pronóstico ingenuo estacional dentro de la muestra de estimación \citep{hyndman2006}. Un valor menor que 1 indica un error menor que el que el ingenuo estacional cometía en la muestra de estimación.
+\end{itemize}
+
+Para saber si las diferencias entre modelos son estadísticamente significativas se usa la prueba de \citet{diebold1995} con la corrección para muestras pequeñas de \citet{harvey1997}, que compara las pérdidas cuadráticas de dos modelos y tiene en cuenta la autocorrelación de los errores de pronósticos de varios meses.
+
+%----------------------------------------------------------------------------
+\section{Resultados de la validación}
+
+\subsection{Precisión por horizonte}
+
+El cuadro \ref{tab:errores} y la figura \ref{fig:errores} resumen el error de cada modelo en el periodo de prueba. Hay cuatro resultados:
+
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+\item \textbf{ARIMA tiene el menor error promedio.} Entre 1 y 12 meses, su RECM es de \rmsePromArima{} mil puestos y su MAPE de \mapePromArima~\%. Es el mejor modelo en los horizontes de 3, 6 y 12 meses.
+\item \textbf{ETS es el más preciso a un mes}, con una RECM de \rmseUnoEts{} mil puestos, muy cerca de ARIMA (\rmseUnoArima{} mil). A partir de 6 meses su error crece más rápido que el de ARIMA.
+\item \textbf{Random Forest y XGBoost quedan por detrás.} Su error promedio es \difRfArima~\% y \difXgbArima~\% mayor que el de ARIMA. A 12 meses, XGBoost se acerca a ARIMA (160,4 frente a 154,1 mil puestos).
+\item \textbf{La combinación queda en segundo lugar en el promedio.} Su error está siempre entre el del mejor y el del peor modelo, y nunca es el más alto.
+\end{itemize}
+
+Todos los modelos superan con amplitud al ingenuo estacional, cuyo error promedio es de \rmsePromSnaive{} mil puestos. Esa referencia es débil en esta serie porque no recoge el crecimiento de alrededor de 5~\% anual del periodo de prueba. En promedio, el MASE de ARIMA, ETS y la combinación es menor que 0,9: su error absoluto medio es menor que el que el ingenuo estacional cometía dentro de la muestra de estimación.
+
+\begin{table}[H]
+\centering
+\caption{Error de pronóstico fuera de muestra por horizonte, enero de 2024 a \ultMes}
+\label{tab:errores}
+\small
+\input{tablas/cuadro3_errores.tex}
+\nota{Fuente: BCRP, serie PN31881GM. Pronósticos con origen entre diciembre de 2023 y agosto de 2026 y ventana de estimación creciente desde enero de 2015. $h$: horizonte en meses. En negrita, el menor error de cada columna. El MASE divide el error absoluto medio entre el error absoluto medio del ingenuo estacional dentro de la muestra de estimación 2015-2023 (\escalaMase{} mil puestos).}
+\end{table}
+
+\begin{figure}[H]
+\caption{Raíz del error cuadrático medio por horizonte (miles de puestos)}
+\label{fig:errores}
+\centering
+\includegraphics[width=\textwidth]{F4_error_por_horizonte.png}
+\nota{Fuente: BCRP, serie PN31881GM. Periodo de prueba: enero de 2024 a \ultMes.}
+\end{figure}
+
+\subsection{Pruebas de Diebold-Mariano}
+
+El cuadro \ref{tab:dm} compara cada modelo con ARIMA. El primer número es el cociente entre la RECM del modelo y la de ARIMA: un valor mayor que 1 indica que el modelo tuvo más error. Entre paréntesis está el p-valor de la prueba de Diebold-Mariano.
+
+ETS y la combinación no se distinguen de ARIMA en ningún horizonte. XGBoost tiene un error significativamente mayor a 6 meses (p-valor de 0,044) y, al 10~\%, a 1 y 3 meses. Random Forest solo se distingue al 10~\% a un mes. Con 22 a 33 pronósticos por horizonte, la prueba tiene poca potencia: diferencias de 10~\% o 15~\% en la RECM pueden deberse al periodo evaluado. Frente al ingenuo estacional, en cambio, todos los modelos tienen un error significativamente menor al 5~\% en todos los horizontes (resultados no reportados en el cuadro).
+
+\begin{table}[H]
+\centering
+\caption{Comparación con ARIMA: cociente de la RECM y prueba de Diebold-Mariano}
+\label{tab:dm}
+\small
+\input{tablas/cuadro4_dm.tex}
+\nota{Fuente: BCRP, serie PN31881GM. Cociente entre la RECM del modelo y la de ARIMA en el mismo horizonte; entre paréntesis, p-valor de la prueba de Diebold-Mariano con la corrección de \citet{harvey1997} y varianza de largo plazo con ventana de Bartlett. $^{***}$ p$<$0,01; $^{**}$ p$<$0,05; $^{*}$ p$<$0,1.}
+\end{table}
+
+\subsection{Pronósticos en el periodo de prueba}
+
+La figura \ref{fig:pron} compara los pronósticos con los valores observados. A un mes, todos los modelos siguen bien la estacionalidad, incluido el salto de marzo. Los errores más grandes se concentran en los meses en que el empleo se aleja de su patrón habitual: en abril de 2024, marzo de 2025 y marzo de 2026 el empleo superó al pronóstico de la combinación en 191, 148 y 112 mil puestos, respectivamente.
+
+A 12 meses aparece un sesgo común: todos los modelos subestimaron el empleo durante casi todo el periodo. Los pronósticos hechos a fines de 2023 y en 2024 se basaban en un año de crecimiento débil y proyectaron ese ritmo, pero el empleo formal se aceleró desde mediados de 2024 y creció más de 5~\% en 2025. En promedio, los pronósticos a 12 meses de ARIMA quedaron \sesgoDoceArima{} mil puestos por debajo del valor observado, y los de la combinación \sesgoDoceComb{} mil. A un mes el sesgo de la combinación es de solo \sesgoUnoComb{} mil puestos. Ninguno de los modelos usa información externa a la serie, de modo que no pueden anticipar un cambio de tendencia antes de que aparezca en los datos.
+
+\begin{figure}[H]
+\caption{Valores observados y pronósticos fuera de muestra a 1 y 12 meses (miles de puestos)}
+\label{fig:pron}
+\centering
+\includegraphics[width=\textwidth]{F5_pronosticos_vs_observado.png}
+\nota{Fuente: BCRP, serie PN31881GM. Cada punto es el pronóstico hecho 1 o 12 meses antes del mes indicado.}
+\end{figure}
+
+\subsection{Intervalos de pronóstico}
+
+ARIMA y ETS producen intervalos de pronóstico a partir de su propio modelo. El cuadro \ref{tab:cob} muestra con qué frecuencia contuvieron el valor observado. Los intervalos fueron demasiado estrechos, sobre todo a horizontes largos: el intervalo al 80~\% de ARIMA contuvo el valor observado en 70,8~\% de los casos a 1-3 meses y en 42,2~\% a 7-12 meses. Una causa importante es el sesgo descrito en la sección anterior, que los modelos no prevén. Por eso el pronóstico de la sección 5 usa intervalos calculados con los errores observados en el periodo de prueba.
+
+\begin{table}[H]
+\centering
+\caption{Cobertura de los intervalos de pronóstico de ARIMA y ETS (\% de pronósticos)}
+\label{tab:cob}
+\small
+\input{tablas/cuadro_anexo_cobertura.tex}
+\nota{Fuente: BCRP, serie PN31881GM. Porcentaje de pronósticos del periodo de prueba en que el valor observado quedó dentro del intervalo. Un intervalo bien calibrado al 80~\% debería contener el valor observado en alrededor del 80~\% de los casos.}
+\end{table}
+
+\subsection{Importancia de las variables}
+
+La figura \ref{fig:imp} muestra qué variables usan Random Forest y XGBoost en el modelo estimado con todos los datos. A un mes, ambos métodos dependen casi por completo del cambio entre los mismos meses del año anterior, es decir, del patrón estacional. A 12 meses, Random Forest se apoya casi solo en la variación interanual del origen: en la práctica proyecta hacia adelante el crecimiento del último año. XGBoost reparte más la importancia y usa también los cambios de los últimos meses.
+
+Este resultado ayuda a explicar por qué los métodos de árboles no superan a ARIMA y ETS. Con una sola serie y alrededor de 100 observaciones por horizonte, la información que pueden aprovechar es la misma que usan los modelos de series de tiempo: la estacionalidad y el crecimiento reciente. Los modelos de series de tiempo la usan con menos parámetros.
+
+\begin{figure}[H]
+\caption{Importancia relativa de las variables en Random Forest y XGBoost (\% del total)}
+\label{fig:imp}
+\centering
+\includegraphics[width=\textwidth]{F6_importancia_variables.png}
+\nota{Fuente: BCRP, serie PN31881GM. Modelos estimados con datos hasta \ultMes. Random Forest: importancia por permutación; XGBoost: ganancia. Para $h=1$, el mismo tramo un año antes coincide con el cambio mensual en $t-11$, y para $h=12$ con la variación interanual en $t$; en esos casos se suma la importancia de ambas.}
+\end{figure}
+
+\subsection{Robustez}
+
+El cuadro \ref{tab:rob} repite la validación con dos cambios:
+
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+\item \textbf{Estimación desde enero de 2018.} Con una ventana más corta, ARIMA mejora: su error promedio baja a 93,5 mil puestos y a 12 meses a 130,2 mil. El modelo elegido en la mayoría de los orígenes pasa a ser un ARIMA con diferencia regular y estacional, que se adapta más rápido al crecimiento reciente. Los demás modelos no mejoran, y ARIMA sigue siendo el de menor error.
+\item \textbf{Sin interpolar la pandemia.} Todos los modelos empeoran. El error promedio de ARIMA sube a 134,9 mil puestos y el de ETS a 152,7 mil. XGBoost es el menos afectado a 12 meses, pero su error promedio también aumenta.
+\end{itemize}
+
+La conclusión principal se mantiene en ambos casos: ARIMA tiene el menor error promedio, Random Forest y XGBoost no lo superan y la combinación queda en segundo lugar.
+
+\begin{table}[H]
+\centering
+\caption{Pruebas de robustez: raíz del error cuadrático medio (miles de puestos)}
+\label{tab:rob}
+\small
+\input{tablas/cuadro5_robustez.tex}
+\nota{Fuente: BCRP, serie PN31881GM. Periodo de prueba: enero de 2024 a \ultMes. En negrita, el menor error de cada columna dentro de cada panel. Los hiperparámetros de Random Forest y XGBoost son los de la especificación principal.}
+\end{table}
+
+%----------------------------------------------------------------------------
+\section{Pronóstico de octubre de 2026 a setiembre de 2027}
+
+El cuadro \ref{tab:pron} y la figura \ref{fig:pronfinal} presentan el pronóstico con los datos hasta \ultMes. El modelo ARIMA elegido es \ordenArima{} y el ETS es \modeloEts, con tendencia amortiguada y estacionalidad multiplicativa. El pronóstico central es la combinación de los cuatro modelos. Su intervalo al 80~\% se calcula con el percentil 80 del error absoluto de la combinación en el periodo de prueba, para cada horizonte, y es simétrico alrededor del pronóstico.
+
+Los cuatro modelos dan trayectorias parecidas. Según la combinación, los puestos formales privados llegarían a \pronDic{} mil en diciembre de 2026, \pronDicVar~\% más que un año antes, y a \pronSet{} mil en setiembre de 2027, \pronSetVar~\% más que en setiembre de 2026. Con los meses pronosticados, el promedio de 2026 sería de \promDosMilVeintiseis{} mil puestos, \varDosMilVeintiseis~\% más que en 2025.
+
+El pronóstico implica que el crecimiento interanual baja de alrededor de 5,5~\% a fines de 2026 a cerca de 4~\% a mediados de 2027. Los modelos difieren en este punto: ARIMA mantiene un crecimiento cercano a 5~\% (5,2~\% en setiembre de 2027), mientras que ETS, que amortigua la tendencia, Random Forest y XGBoost lo bajan a entre 3~\% y 3,5~\%. La moderación proviene de los modelos y no de información sobre la actividad económica. En el periodo de prueba, los modelos subestimaron el empleo cuando el crecimiento se aceleró. Si el empleo formal sigue creciendo al ritmo de 2025-2026, los valores observados quedarían en la parte alta del intervalo. El intervalo al 80~\% para setiembre de 2027 va de \pronSetLo{} a \pronSetHi{} mil puestos, es decir, de una variación interanual de \pronSetLoVar~\% a una de \pronSetHiVar~\%.
+
+\begin{table}[H]
+\centering
+\caption{Pronóstico de los puestos formales privados (miles), octubre de 2026 a setiembre de 2027}
+\label{tab:pron}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\input{tablas/cuadro6_pronostico.tex}
+\nota{Fuente: BCRP, serie PN31881GM. Modelos estimados con datos de enero de 2015 a \ultMes, con la pandemia interpolada. Combinación: promedio simple de ARIMA, ETS, Random Forest y XGBoost. Intervalo empírico al 80~\% de la combinación, calculado con los errores del periodo de prueba. Variación anual de la combinación respecto del mismo mes del año anterior.}
+\end{table}
+
+\begin{figure}[H]
+\caption{Pronóstico de los puestos formales privados, octubre de 2026 a setiembre de 2027 (miles)}
+\label{fig:pronfinal}
+\centering
+\includegraphics[width=\textwidth]{F7_pronostico.png}
+\nota{Fuente: BCRP, serie PN31881GM. Línea negra: valores observados. Área sombreada: intervalo al 80~\% de la combinación.}
+\end{figure}
+
+%----------------------------------------------------------------------------
+\section{Limitaciones}
+
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+\item \textbf{Modelos univariados.} Todos los modelos usan solo la historia de la serie. No incorporan indicadores de actividad económica, de inversión ni de expectativas de empleo, por lo que no pueden anticipar cambios de tendencia. El sesgo de 2024-2026 muestra el costo de esta limitación.
+\item \textbf{Periodo de prueba corto.} La evaluación usa 33 orígenes, y solo 22 pronósticos a 12 meses, que además se solapan entre sí. Las diferencias entre modelos dependen del periodo evaluado, que incluyó una aceleración del empleo poco frecuente, y la prueba de Diebold-Mariano tiene poca potencia.
+\item \textbf{Datos revisados.} Se usa la serie tal como se publicó en diciembre de 2026. En la práctica, al hacer cada pronóstico solo se dispone de la versión de ese momento, que puede cambiar después por declaraciones rectificatorias. El error de un pronóstico en tiempo real podría ser algo mayor.
+\item \textbf{Tratamiento de la pandemia.} La interpolación de abril de 2020 a agosto de 2021 es un supuesto. Otra forma de tratar ese periodo, por ejemplo con variables de intervención, daría resultados algo distintos, aunque la prueba sin corrección muestra que interpolar mejora todos los modelos.
+\item \textbf{Pocas observaciones para el aprendizaje automático.} Random Forest y XGBoost suelen rendir mejor con muchas series o muchas variables explicativas. Con una sola serie mensual de 141 observaciones, su ventaja frente a los modelos de series de tiempo es limitada.
+\item \textbf{Alcance de la serie.} La serie mide puestos y no personas, y solo cubre el empleo formal privado declarado en la Planilla Electrónica. No informa sobre el empleo informal ni sobre el empleo público.
+\end{enumerate}
+
+%----------------------------------------------------------------------------
+\section{Conclusiones y recomendaciones}
+
+\subsection{Conclusiones}
+
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+\item En la validación con ventanas móviles de enero de 2024 a \ultMes, ARIMA fue el modelo con menor error promedio para pronosticar los puestos formales privados entre 1 y 12 meses. ETS fue el más preciso a un mes.
+\item Random Forest y XGBoost no superaron a los modelos de series de tiempo. Con una sola serie, aprovechan la misma información, la estacionalidad y el crecimiento reciente, con más parámetros.
+\item La combinación de los cuatro modelos tuvo un error intermedio y estable entre horizontes. Es una opción razonable cuando no se sabe de antemano qué modelo funcionará mejor.
+\item Todos los modelos subestimaron el empleo cuando el crecimiento se aceleró en 2024-2025, y sus intervalos fueron demasiado estrechos a horizontes largos. Los intervalos calculados con los errores fuera de muestra son más realistas.
+\item Interpolar el periodo de la pandemia redujo el error de todos los modelos.
+\item Según la combinación, los puestos formales privados crecerían alrededor de \varDosMilVeintiseis~\% en el promedio de 2026 y su ritmo interanual se moderaría hacia 4~\% a mediados de 2027.
+\end{enumerate}
+
+\subsection{Recomendaciones}
+
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+\item Usar ARIMA o la combinación de modelos como pronóstico central y reestimarlos cada mes con el último dato disponible.
+\item Publicar el pronóstico con intervalos calculados con los errores fuera de muestra, no solo con los intervalos teóricos de los modelos.
+\item Probar modelos con indicadores adelantados, como la producción mensual, la inversión privada o las expectativas de contratación de las empresas, para anticipar cambios de tendencia.
+\item Guardar cada mes la versión de la serie disponible, para evaluar los pronósticos con los datos que se tenían en el momento.
+\item Extender el ejercicio a los puestos formales por sector o región, donde los métodos de aprendizaje automático pueden aprovechar la información conjunta de varias series.
+\end{enumerate}
+
+%----------------------------------------------------------------------------
+\begin{thebibliography}{99}
+\setlength{\itemsep}{2pt}
+\small
+\bibitem[Bates y Granger(1969)]{bates1969} Bates, J. M. y Granger, C. W. J. (1969). The combination of forecasts. \textit{Operational Research Quarterly}, 20(4), 451--468.
+\bibitem[Ben Taieb et~al.(2012)]{bentaieb2012} Ben Taieb, S., Bontempi, G., Atiya, A. F. y Sorjamaa, A. (2012). A review and comparison of strategies for multi-step ahead time series forecasting based on the NN5 forecasting competition. \textit{Expert Systems with Applications}, 39(8), 7067--7083.
+\bibitem[Breiman(2001)]{breiman2001} Breiman, L. (2001). Random forests. \textit{Machine Learning}, 45(1), 5--32.
+\bibitem[Chen y Guestrin(2016)]{chen2016} Chen, T. y Guestrin, C. (2016). XGBoost: A scalable tree boosting system. En \textit{Proceedings of the 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining} (pp. 785--794).
+\bibitem[Cleveland et~al.(1990)]{cleveland1990} Cleveland, R. B., Cleveland, W. S., McRae, J. E. y Terpenning, I. (1990). STL: A seasonal-trend decomposition procedure based on loess. \textit{Journal of Official Statistics}, 6(1), 3--73.
+\bibitem[Diebold y Mariano(1995)]{diebold1995} Diebold, F. X. y Mariano, R. S. (1995). Comparing predictive accuracy. \textit{Journal of Business \& Economic Statistics}, 13(3), 253--263.
+\bibitem[Harvey et~al.(1997)]{harvey1997} Harvey, D., Leybourne, S. y Newbold, P. (1997). Testing the equality of prediction mean squared errors. \textit{International Journal of Forecasting}, 13(2), 281--291.
+\bibitem[Hyndman et~al.(2002)]{hyndman2002} Hyndman, R. J., Koehler, A. B., Snyder, R. D. y Grose, S. (2002). A state space framework for automatic forecasting using exponential smoothing methods. \textit{International Journal of Forecasting}, 18(3), 439--454.
+\bibitem[Hyndman y Khandakar(2008)]{hyndman2008jss} Hyndman, R. J. y Khandakar, Y. (2008). Automatic time series forecasting: The forecast package for R. \textit{Journal of Statistical Software}, 27(3), 1--22.
+\bibitem[Hyndman y Koehler(2006)]{hyndman2006} Hyndman, R. J. y Koehler, A. B. (2006). Another look at measures of forecast accuracy. \textit{International Journal of Forecasting}, 22(4), 679--688.
+\bibitem[Makridakis et~al.(2020)]{makridakis2020} Makridakis, S., Spiliotis, E. y Assimakopoulos, V. (2020). The M4 Competition: 100,000 time series and 61 forecasting methods. \textit{International Journal of Forecasting}, 36(1), 54--74.
+\bibitem[Tashman(2000)]{tashman2000} Tashman, L. J. (2000). Out-of-sample tests of forecasting accuracy: An analysis and review. \textit{International Journal of Forecasting}, 16(4), 437--450.
+\bibitem[Wright y Ziegler(2017)]{wright2017} Wright, M. N. y Ziegler, A. (2017). ranger: A fast implementation of random forests for high dimensional data in C++ and R. \textit{Journal of Statistical Software}, 77(1), 1--17.
+\end{thebibliography}
+
+%----------------------------------------------------------------------------
+\newpage
+\appendix
+\section{Anexos}
+
+\subsection*{A.1 Selección de hiperparámetros}
+
+\begin{table}[H]
+\centering
+\caption{Error de validación de las configuraciones de Random Forest y XGBoost, 2022-2023}
+\label{tab:hiper}
+\small
+\input{tablas/cuadro_anexo_hiper.tex}
+\nota{Fuente: BCRP, serie PN31881GM. Pronósticos con origen entre diciembre de 2021 y noviembre de 2023 para los meses de 2022 y 2023. Criterio: raíz del error cuadrático medio del logaritmo, promediada entre horizontes de 1 a 12 meses. En XGBoost se usó además submuestreo del 80~\% de observaciones y variables en cada árbol.}
+\end{table}
+
+\subsection*{A.2 Modelos ARIMA y ETS elegidos en el periodo de prueba}
+
+En los 33 orígenes de prueba, la selección automática eligió con más frecuencia un ARIMA (1,0,0)(0,1,1) (14 orígenes) y un ARIMA (0,1,1)(0,1,2) (9 orígenes); el resto fueron variantes cercanas, todas con una diferencia estacional. En ETS se eligió un modelo con errores y estacionalidad multiplicativos y tendencia amortiguada, ETS(M,Ad,M), en 25 orígenes, y con tendencia sin amortiguar, ETS(M,A,M), en los otros 8.
+
+\subsection*{A.3 Código}
+
+Los cálculos se hicieron en R 4.6 con los paquetes \texttt{forecast}, \texttt{ranger}, \texttt{xgboost} y \texttt{data.table}. El código está organizado en nueve scripts que se ejecutan en orden:
+{\sloppy
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt]
+\item \texttt{00\_config.R}: rutas, periodo de la pandemia, orígenes de validación y de prueba, y parámetros comunes.
+\item \texttt{01\_preparar\_datos.R}: lectura de la serie del BCRP y serie con la pandemia interpolada.
+\item \texttt{02\_descriptivos.R}: evolución, variación interanual, estacionalidad y promedios anuales.
+\item \texttt{03\_funciones\_modelos.R}: serie disponible en cada origen, construcción de variables, modelos, métricas y prueba de Diebold-Mariano.
+\item \texttt{04\_ajuste\_hiperparametros.R}: selección de hiperparámetros con los orígenes de 2022-2023.
+\item \texttt{05\_validacion\_movil.R}: validación con ventanas móviles; acepta el escenario de robustez como argumento.
+\item \texttt{06\_robustez.R}: resumen de las pruebas de robustez.
+\item \texttt{07\_pronostico\_final.R}: pronóstico de octubre de 2026 a setiembre de 2027, intervalos e importancia de las variables.
+\item \texttt{08\_tablas\_latex.R}: cuadros y cifras del texto.
+\end{itemize}
+}
+
+\end{document}

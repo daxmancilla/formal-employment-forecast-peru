@@ -1,0 +1,29 @@
+\begin{tabular}{lrrrr}
+\toprule
+Configuración & & & & RECM del log. ($\times 100$) \\
+\midrule
+\multicolumn{5}{l}{\textit{A. Random Forest (500 árboles)}} \\
+\quad & \texttt{mtry} & \texttt{min.node.size} & & \\
+\quad Elegida & 10 & 5 & & 2,226 \\
+\quad  & 10 & 2 & & 2,230 \\
+\quad  & 15 & 5 & & 2,248 \\
+\quad  & 15 & 2 & & 2,249 \\
+\quad  & 5 & 2 & & 2,256 \\
+\quad  & 5 & 5 & & 2,264 \\
+\quad  & 3 & 2 & & 2,280 \\
+\quad  & 3 & 5 & & 2,292 \\
+\addlinespace
+\multicolumn{5}{l}{\textit{B. XGBoost (10 mejores de 36 configuraciones)}} \\
+\quad & \texttt{max\_depth} & \texttt{eta} & \texttt{nrounds} & \\
+\quad Elegida & 2 & 0,01 & 400 & 2,419 \\
+\quad  & 2 & 0,03 & 150 & 2,429 \\
+\quad  & 1 & 0,03 & 150 & 2,431 \\
+\quad  & 1 & 0,10 & 75 & 2,439 \\
+\quad  & 3 & 0,01 & 400 & 2,444 \\
+\quad  & 3 & 0,03 & 150 & 2,455 \\
+\quad  & 5 & 0,01 & 400 & 2,459 \\
+\quad  & 1 & 0,01 & 400 & 2,462 \\
+\quad  & 5 & 0,03 & 150 & 2,466 \\
+\quad  & 2 & 0,03 & 75 & 2,466 \\
+\bottomrule
+\end{tabular}
